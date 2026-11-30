@@ -1,7 +1,7 @@
 # PROGRESSO — ALÉM DOS MUROS (versão web)
 
-**Versão:** 0.3.0 (Etapa 3 — primeiro incremento de conteúdo)
-**Última etapa concluída:** Etapa 2; Etapa 3 iniciada
+**Versão:** 0.3.1 (Etapa 3 — corredor escolar integrado)
+**Última etapa concluída:** Etapa 3 (incrementos de conteúdo e corredor escolar)
 **Cena principal:** `index.html` (abrir por servidor local, ex.: `python3 -m http.server`, e acessar `http://localhost:8000`). Também publicado como artifact.
 **Mudança de plataforma:** o prompt original era Godot 4.x; a pedido do usuário foi feito em web (JS puro). A divisão em etapas e os sistemas se mantêm.
 
@@ -10,13 +10,14 @@
 index.html            scripts em ordem de dependência
 css/style.css         tema, HUD, painéis, puzzles, toque, mochila, mapa
 js/core/              config (AM.Config, Bus, util, Modal, Settings), input, audio, estado (GameState + SaveSystem v2)
-js/data/              personagens, mapa (+coletaveis), missoes (+melhorias), puzzles (9), dialogos, itens (itens, conhecimentos, locais, regioes, dominio), rotas (NPCs) — SÓ dados
+js/data/              personagens, mapa (+coletaveis), missoes (+melhorias), puzzles (9), dialogos, itens (itens, conhecimentos, locais, regioes, dominio), rotas (NPCs), corredor — SÓ dados
 js/gfx/sprites.js     pixel art procedural (personagens, retratos, tiles, prédios, árvores, ícones de itens)
+js/gfx/corredor.js    arte procedural do corredor da escola, derivada do arquivo Etapa 3.2
 js/systems/           adaptativo, missoes, puzzles, dialogo, inventario, conhecimento
-js/world/mundo.js     mapa, colisão, câmera, interação, cutscenes, NPCs que andam, coletáveis
+js/world/mundo.js     mapa, colisão, câmera, interação, cutscenes, NPCs que andam, coletáveis e corredor
 js/ui/                ui (HUD, pausa, config), telas (diário, mochila, mapa, conhecimentos, progresso), menu (Router + Menu)
 js/main.js            laço principal, roteamento de ações, autosave
-tests/                smoke.js, jogada.js (Etapa 1) · etapa2_a..f.js (NPCs, missões, telas, puzzles, migração, mobile)
+tests/                smoke.js, jogada.js (Etapa 1) · etapa2_a..f.js (NPCs, missões, telas, puzzles, migração, mobile) · corredor.js (entrada, colisões, save/continue e saída)
 ```
 
 ## Sistemas prontos (Etapa 1 + 2)
@@ -39,6 +40,9 @@ tests/                smoke.js, jogada.js (Etapa 1) · etapa2_a..f.js (NPCs, mis
 - **Biblioteca Esquecida:** Dona Clara oferece a missão secundária “A Biblioteca Esquecida”. O jogador cataloga livros na porta usando um novo desafio de classificação com três níveis; concluir abre visualmente a porta, concede conhecimento e desbloqueia a região Biblioteca no mapa do mundo.
 - **Novo registro de conhecimento:** “Como funciona um catálogo”, liberado pelo desafio da biblioteca. O progresso da região usa o campo já existente no save, sem exigir migração.
 - **Objetivos integrados:** marcador da missão acompanha Dona Clara e depois a porta da biblioteca; a porta reaberta recebe iluminação noturna.
+- **Corredor escolar caminhável:** dados da planta e arte do arquivo `Alem_dos_Muros_Web_Etapa_3_2.zip` integrados ao mundo atual. A entrada aparece após a missão da escola, preserva a opção existente da turma da noite, e o corredor usa os controles, a velocidade, a animação e a câmera já existentes.
+- **Colisões do corredor:** a hitbox existente do jogador é testada contra cada célula da planta, incluindo paredes, portas, bancos e vasos; a colisão retangular e os NPCs da vila não foram substituídos. O mapa local mostra a posição do jogador e as portas.
+- **Retorno e salvamento:** sair pelo tapete devolve o jogador à posição exata diante da escola. A posição local e o ponto de retorno são validados e persistidos como campo opcional do save v2, mantendo saves antigos compatíveis.
 
 ## Conteúdo pronto
 - Vila Esperança com 7 NPCs (Helena, Gabriel, Lia, Beto, Seu Antônio, Rafael e Dona Clara).
@@ -57,7 +61,7 @@ tests/                smoke.js, jogada.js (Etapa 1) · etapa2_a..f.js (NPCs, mis
 ## Bugs e pendências
 - Posição dos NPCs não é salva (voltam para casa ao continuar).
 - Só 2 desafios por área; os níveis reaproveitam a mesma mecânica.
-- O desafio da biblioteca é acessado pela porta, mas ainda não existe uma sala interna caminhável; interiores da escola e das casas também ficam pendentes.
+- As portas das salas no corredor permanecem fechadas enquanto as salas não forem implementadas; ainda faltam interiores da biblioteca, das casas e salas de aula.
 - Ainda faltam novas missões e regiões jogáveis além da Biblioteca Esquecida; as outras regiões do mapa do mundo continuam bloqueadas.
 - Arrastar com ponteiro e joystick de toque testados só por emulação.
 - Google Fonts precisam de internet (há fonte reserva).

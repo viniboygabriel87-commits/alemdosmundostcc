@@ -12,6 +12,7 @@
     return {
       criadoEm: Date.now(), tempoJogo: 0,
       pos: { x: m.inicio.x * C.TILE, y: m.inicio.y * C.TILE, dir: m.inicio.dir },
+      corredor: null,
       flags: {}, missoes: {}, adaptativo: AM.Adaptive.padrao(), pontos: 0,
       melhorias: {}, regioes: { vila: true }, puzzles: {}, decisoes: {},
       inventario: { itens: {}, equipado: {}, lidos: {} },
@@ -57,6 +58,22 @@
     const W = AM.Data.mapa.w * C.TILE, H = AM.Data.mapa.h * C.TILE;
     if (isObj(d.pos) && isFinite(d.pos.x) && isFinite(d.pos.y)) {
       out.pos = { x: U.clamp(+d.pos.x, 8, W - 8), y: U.clamp(+d.pos.y, 56, H - 16), dir: DIRS.includes(d.pos.dir) ? d.pos.dir : 'down' };
+    }
+    if (isObj(d.corredor) && d.corredor.id === AM.Data.corredor.id &&
+        isFinite(d.corredor.x) && isFinite(d.corredor.y) &&
+        isObj(d.corredor.retorno) && isFinite(d.corredor.retorno.x) && isFinite(d.corredor.retorno.y)) {
+      out.corredor = {
+        id: d.corredor.id,
+        x: U.clamp(+d.corredor.x, 8, AM.Data.corredor.larg - 8),
+        y: U.clamp(+d.corredor.y, AM.Data.corredor.T * 3 + 4, AM.Data.corredor.alt - AM.Data.corredor.T + 4),
+        dir: DIRS.includes(d.corredor.dir) ? d.corredor.dir : 'down',
+        retorno: {
+          x: U.clamp(+d.corredor.retorno.x, 8, W - 8),
+          y: U.clamp(+d.corredor.retorno.y, 56, H - 16),
+          dir: DIRS.includes(d.corredor.retorno.dir) ? d.corredor.retorno.dir : 'down',
+        },
+      };
+      out.pos = Object.assign({}, out.corredor.retorno);
     }
     ['flags', 'missoes', 'melhorias', 'regioes', 'puzzles', 'decisoes'].forEach((k) => { if (isObj(d[k])) out[k] = d[k]; });
     if (isFinite(d.pontos)) out.pontos = Math.max(0, +d.pontos);

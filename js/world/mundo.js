@@ -11,6 +11,7 @@
   const jogador = { x: 0, y: 0, dir: 'up', anim: 0, passo: 0 };
   const cam = { x: 0, y: 0 };
   let t = 0, stepT = 0, alvo = null, cut = null, fila = [];
+  let corredor = null;
   let luzEscola = 0, luzVila = 0, cantoAnim = 0, descobrirT = 0, noite = 0;
   const duracaoDia = 480;
   function horarioJogo() {
@@ -320,12 +321,35 @@
   /* ───────── jogo ───────── */
   function colide(x, y) {
     const l = x - 4.5, r = x + 4.5, tp = y - 4, b = y;
+    if (corredor) {
+      const D = AM.Data.corredor, eps = 0.001;
+      const x0 = Math.floor(l / D.T), x1 = Math.floor((r - eps) / D.T);
+      const y0 = Math.floor(tp / D.T), y1 = Math.floor((b - eps) / D.T);
+      for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
+        if (ty < 0 || ty >= D.piso.length || tx < 0 || tx >= D.piso[ty].length || D.piso[ty][tx] !== '.') return true;
+      }
+      return false;
+    }
     for (let i = 0; i < colisores.length; i++) { const c = colisores[i]; if (r > c.x && l < c.x + c.w && b > c.y && tp < c.y + c.h) return true; }
     return false;
   }
   function mover(dx, dy) {
-    if (dx && !colide(jogador.x + dx, jogador.y) && !npcBloqueiaJogador(jogador.x + dx, jogador.y)) jogador.x += dx;
-    if (dy && !colide(jogador.x, jogador.y + dy) && !npcBloqueiaJogador(jogador.x, jogador.y + dy)) jogador.y += dy;
+    if (dx && !colide(jogador.x + dx, jogador.y) && (corredor || !npcBloqueiaJogador(jogador.x + dx, jogador.y))) jogador.x += dx;
+    if (dy && !colide(jogador.x, jogador.y + dy) && (corredor || !npcBloqueiaJogador(jogador.x, jogador.y + dy))) jogador.y += dy;
+  }
+  function atualizarMovimento(dt) {
+    let andando = false;
+    const v = AM.Input.vetor();
+    if (v.mag > 0.15) {
+      const corre = AM.Input.down('correr'), vel = (corre ? 80 : 48) * Math.max(0.55, v.mag) * AM.Inventory.mult('vel');
+      const l = Math.hypot(v.x, v.y) || 1, mx = (v.x / l) * vel * dt, my = (v.y / l) * vel * dt;
+      mover(mx, 0); mover(0, my);
+      jogador.dir = Math.abs(v.x) > Math.abs(v.y) ? (v.x > 0 ? 'right' : 'left') : (v.y > 0 ? 'down' : 'up');
+      jogador.passo += dt * (corre ? 11 : 7.5); jogador.corre = corre; andando = true;
+      stepT -= dt; if (stepT <= 0) { AM.Audio.sfx('passo'); stepT = corre ? 0.19 : 0.31; }
+    }
+    if (!andando) jogador.passo = 0;
+    jogador.anim = andando ? 1 + (Math.floor(jogador.passo) % 4) : 0;
   }
   function distRect(px, py, r) { const dx = Math.max(r.x - px, 0, px - (r.x + r.w)), dy = Math.max(r.y - py, 0, py - (r.y + r.h)); return Math.hypot(dx, dy); }
   function acharAlvo() {
@@ -337,7 +361,31 @@
     });
     return melhor;
   }
+  function acharAlvoCorredor() {
+    const D = AM.Data.corredor;
+    let melhor = null, md = Infinity;
+    Object.keys(D.pontos).forEach((id) => {
+      const [x, y] = D.pontos[id], d = Math.hypot(jogador.x - x, jogador.y - y);
+      if (d <= 23 && d < md) { md = d; melhor = { id, rotulo: D.rotulos[id], ponto: { x, y } }; }
+    });
+    return melhor;
+  }
   function direcaoPara(ax, ay, bx, by) { const dx = bx - ax, dy = by - ay; return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up'); }
+
+  function escolherCorredor() {
+    const el = AM.util.el;
+    AM.UI.painel({
+      titulo: 'Escola · Corredor',
+      classe: 'pequeno',
+      corpo: (p) => [
+        el('p', { texto: 'O corredor está aberto. As salas ainda estão sendo preparadas pela comunidade.' }),
+        el('div', { class: 'lista-btn' },
+          el('button', { class: 'btn primario', type: 'button', onclick: () => { p.fechar(); AM.World.entrarCorredor(); } }, 'Entrar no corredor'),
+          el('button', { class: 'btn', type: 'button', onclick: () => { p.fechar(); AM.Dialogue.iniciar('porta_escola'); } }, 'Ver turma da noite'),
+          el('button', { class: 'btn', type: 'button', onclick: () => p.fechar() }, 'Voltar')),
+      ],
+    });
+  }
 
   function cutscene(c) { fila.push(c); }
   function iniciarCut(c) { cut = Object.assign({ t: 0, dur: 3, meio: false }, c); }
@@ -358,25 +406,73 @@
     },
     entrar(pos) {
       construir();
+      corredor = null;
       jogador.x = pos.x; jogador.y = pos.y; jogador.dir = pos.dir || 'down'; jogador.anim = 0; jogador.passo = 0;
       const m = AM.GameState.dados.melhorias;
       luzEscola = m.escola_energia ? 1 : 0; luzVila = m.vila_iluminada ? 1 : 0; cantoAnim = m.canto_leitura ? 1 : 0;
       noite = intensidadeNoite();
       cut = null; fila = []; particulas = []; resetarNPCs(); AM.Quests.verificarAuto();
+      corredor = AM.GameState.dados.corredor || null;
+      if (corredor && colide(corredor.x, corredor.y)) {
+        corredor.x = AM.Data.corredor.entrada.x;
+        corredor.y = AM.Data.corredor.entrada.y;
+      }
+      if (corredor) { jogador.x = corredor.x; jogador.y = corredor.y; jogador.dir = corredor.dir; }
       cam.x = jogador.x - vw / 2; cam.y = jogador.y - vh / 2 - 8; this.limitarCamera();
       for (let i = 0; i < 26; i++) particulas.push({ x: Math.random() * WPX, y: Math.random() * HPX, vx: 6 + Math.random() * 6, vy: 3 + Math.random() * 4, ph: Math.random() * 6, tipo: 'folha', c: Math.random() < 0.6 ? '#8fcf6a' : '#e0b84a' });
     },
     limitarCamera() {
-      cam.x = WPX <= vw ? (WPX - vw) / 2 : U.clamp(cam.x, 0, WPX - vw);
-      cam.y = HPX <= vh ? (HPX - vh) / 2 : U.clamp(cam.y, 0, HPX - vh);
+      const w = corredor ? AM.Data.corredor.larg : WPX, h = corredor ? AM.Data.corredor.alt : HPX;
+      cam.x = w <= vw ? (w - vw) / 2 : U.clamp(cam.x, 0, w - vw);
+      cam.y = h <= vh ? (h - vh) / 2 : U.clamp(cam.y, 0, h - vh);
     },
-    sincronizarEstado() { const d = AM.GameState.dados; if (d) d.pos = { x: Math.round(jogador.x * 10) / 10, y: Math.round(jogador.y * 10) / 10, dir: jogador.dir }; },
+    sincronizarEstado() {
+      const d = AM.GameState.dados;
+      if (!d) return;
+      if (corredor) {
+        corredor.x = Math.round(jogador.x * 10) / 10; corredor.y = Math.round(jogador.y * 10) / 10; corredor.dir = jogador.dir;
+        d.corredor = corredor; d.pos = Object.assign({}, corredor.retorno);
+      } else {
+        d.pos = { x: Math.round(jogador.x * 10) / 10, y: Math.round(jogador.y * 10) / 10, dir: jogador.dir };
+        d.corredor = null;
+      }
+    },
+    corredorAtivo() { return !!corredor; },
+    entrarCorredor() {
+      if (corredor || !AM.Quests.cond(AM.Data.corredor.requer)) return false;
+      const d = AM.GameState.dados;
+      corredor = {
+        id: AM.Data.corredor.id,
+        x: AM.Data.corredor.entrada.x,
+        y: AM.Data.corredor.entrada.y,
+        dir: AM.Data.corredor.entrada.dir,
+        retorno: { x: jogador.x, y: jogador.y, dir: jogador.dir },
+      };
+      jogador.x = corredor.x; jogador.y = corredor.y; jogador.dir = corredor.dir;
+      jogador.anim = 0; jogador.passo = 0; alvo = null;
+      d.corredor = corredor; d.pos = Object.assign({}, corredor.retorno);
+      cam.x = jogador.x - vw / 2; cam.y = jogador.y - vh / 2; this.limitarCamera();
+      AM.GameState.marcar(); AM.SaveSystem.salvar('corredor');
+      return true;
+    },
+    sairCorredor() {
+      if (!corredor) return false;
+      const retorno = corredor.retorno;
+      jogador.x = retorno.x; jogador.y = retorno.y; jogador.dir = retorno.dir;
+      jogador.anim = 0; jogador.passo = 0; corredor = null; alvo = null;
+      const d = AM.GameState.dados;
+      d.corredor = null; d.pos = { x: jogador.x, y: jogador.y, dir: jogador.dir };
+      cam.x = jogador.x - vw / 2; cam.y = jogador.y - vh / 2 - 8; this.limitarCamera();
+      AM.GameState.marcar(); AM.SaveSystem.salvar('corredor');
+      return true;
+    },
     bloqueado() { return AM.Modal.aberto() || !!cut; },
     alvo() { return alvo; },
     cutAtivo() { return !!cut; },
     posJogador() { return { x: jogador.x, y: jogador.y }; },
     /** posições (px) onde um objetivo "alvo" está agora: NPC (onde ele está neste momento) ou objeto/itens do mundo */
     posicoesAlvo(marca) {
+      if (corredor) return [];
       if (npcs[marca]) return npcs[marca].alpha > 0.5 ? [{ x: npcs[marca].x, y: npcs[marca].y }] : [];
       return interativos.filter((i) => i.marca === marca && (!i.ativo || i.ativo())).map((i) => ({ x: i.rect.x + i.rect.w / 2, y: i.rect.y + i.rect.h / 2 }));
     },
@@ -385,6 +481,16 @@
     teletransportar(x, y) { jogador.x = x; jogador.y = y; },
     interagir() {
       if (this.bloqueado() || !alvo) return false;
+      if (corredor) {
+        if (alvo.id === 'saida') this.sairCorredor();
+        else AM.UI.toast(AM.Data.corredor.avisoPorta, 'ok');
+        AM.Audio.sfx('clique');
+        return true;
+      }
+      if (alvo.id === 'porta_escola' && AM.Quests.cond(AM.Data.corredor.requer)) {
+        escolherCorredor();
+        return true;
+      }
       if (alvo.coleta) {
         const cl = alvo.coleta; AM.GameState.dados.coletados[cl.id] = true; AM.GameState.marcar();
         faiscas(cl.x * T, cl.y * T - 6, 10, '#fff1b0');
@@ -400,20 +506,16 @@
       t += dt;
       noite = intensidadeNoite();
       const bloq = this.bloqueado();
-      let andando = false;
-      if (!bloq) {
-        const v = AM.Input.vetor();
-        if (v.mag > 0.15) {
-          const corre = AM.Input.down('correr'), vel = (corre ? 80 : 48) * Math.max(0.55, v.mag) * AM.Inventory.mult('vel');
-          const l = Math.hypot(v.x, v.y) || 1, mx = (v.x / l) * vel * dt, my = (v.y / l) * vel * dt;
-          mover(mx, 0); mover(0, my);
-          jogador.dir = Math.abs(v.x) > Math.abs(v.y) ? (v.x > 0 ? 'right' : 'left') : (v.y > 0 ? 'down' : 'up');
-          jogador.passo += dt * (corre ? 11 : 7.5); jogador.corre = corre; andando = true;
-          stepT -= dt; if (stepT <= 0) { AM.Audio.sfx('passo'); stepT = corre ? 0.19 : 0.31; }
-        }
+      if (corredor) {
+        if (bloq) { jogador.passo = 0; jogador.anim = 0; } else atualizarMovimento(dt);
+        alvo = bloq ? null : acharAlvoCorredor();
+        const k = 1 - Math.exp(-dt * 7);
+        cam.x += (jogador.x - vw / 2 - cam.x) * k;
+        cam.y += (jogador.y - vh / 2 - cam.y) * k;
+        this.limitarCamera();
+        return;
       }
-      if (!andando) jogador.passo = 0;
-      jogador.anim = andando ? 1 + (Math.floor(jogador.passo) % 4) : 0;
+      if (bloq) { jogador.passo = 0; jogador.anim = 0; } else atualizarMovimento(dt);
       alvo = bloq ? null : acharAlvo();
       Object.values(npcs).forEach((n) => atualizarNPC(n, dt));
       descobrirT -= dt; if (descobrirT <= 0) { descobrirT = 0.4; AM.Knowledge.verificarLocais(jogador.x, jogador.y); }
@@ -452,6 +554,14 @@
     desenhar() {
       const c = ctx, ox = Math.round(cam.x), oy = Math.round(cam.y);
       c.fillStyle = '#1b2a1f'; c.fillRect(0, 0, vw, vh);
+      if (corredor) {
+        c.drawImage(AM.CorredorGfx.imagem(), -ox, -oy);
+        AM.CorredorGfx.animar(c, t, reduz());
+        c.fillStyle = 'rgba(0,0,0,0.28)'; c.beginPath(); c.ellipse(jogador.x - ox, jogador.y - oy - 1, 6, 2.5, 0, 0, 7); c.fill();
+        c.drawImage(G.personagem('voce', jogador.dir, jogador.anim, !!jogador.corre && jogador.anim > 0), Math.round(jogador.x - 9 - ox), Math.round(jogador.y - 25 - oy));
+        this.desenharMarcas(c, ox, oy);
+        return;
+      }
       c.drawImage(chao, -ox, -oy);
       // flores
       const sw = reduz() ? 0 : 1;
@@ -516,15 +626,17 @@
     desenharMarcas(c, ox, oy) {
       if (dicaInteracao) dicaInteracao.hidden = true;
       if (this.bloqueado()) return;
-      const ativos = new Set(AM.Quests.todosAtivos().map((a) => a.passo.alvo));
-      interativos.forEach((i) => {
-        if (!i.marca || !ativos.has(i.marca)) return;
-        if (i.ativo && !i.ativo()) return;
-        const bx = i.ponto.x - ox, by = i.ponto.y - oy - 4 - (reduz() ? 0 : Math.abs(Math.sin(t * 3)) * 3);
-        c.fillStyle = '#1d1726'; c.fillRect(Math.round(bx - 3), Math.round(by - 9), 6, 11);
-        c.fillStyle = '#f5b942'; c.fillRect(Math.round(bx - 2), Math.round(by - 8), 4, 6); c.fillRect(Math.round(bx - 2), Math.round(by), 4, 1);
-        c.fillStyle = '#1d1726'; c.fillRect(Math.round(bx - 1), Math.round(by - 7), 2, 4); c.fillRect(Math.round(bx - 1), Math.round(by), 2, 1);
-      });
+      if (!corredor) {
+        const ativos = new Set(AM.Quests.todosAtivos().map((a) => a.passo.alvo));
+        interativos.forEach((i) => {
+          if (!i.marca || !ativos.has(i.marca)) return;
+          if (i.ativo && !i.ativo()) return;
+          const bx = i.ponto.x - ox, by = i.ponto.y - oy - 4 - (reduz() ? 0 : Math.abs(Math.sin(t * 3)) * 3);
+          c.fillStyle = '#1d1726'; c.fillRect(Math.round(bx - 3), Math.round(by - 9), 6, 11);
+          c.fillStyle = '#f5b942'; c.fillRect(Math.round(bx - 2), Math.round(by - 8), 4, 6); c.fillRect(Math.round(bx - 2), Math.round(by), 4, 1);
+          c.fillStyle = '#1d1726'; c.fillRect(Math.round(bx - 1), Math.round(by - 7), 2, 4); c.fillRect(Math.round(bx - 1), Math.round(by), 2, 1);
+        });
+      }
       if (alvo) {
         const tecla = AM.Input.descrever('interagir').replace(/^o botão /, '').replace('botão ', '');
         const txt = `${tecla.length > 6 ? 'A' : tecla} · ${alvo.rotulo}`;
