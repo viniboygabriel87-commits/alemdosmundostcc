@@ -19,6 +19,17 @@ const { chromium } = require('playwright');
     await page.evaluate(() => {
       const d = AM.GameState.dados;
       d.flags.intro_vista = true;
+      const legado = JSON.parse(JSON.stringify(d));
+      delete legado.corredor;
+      const checksum = (texto) => {
+        let h = 0x811c9dc5;
+        for (let i = 0; i < texto.length; i++) { h ^= texto.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+        return (h >>> 0).toString(16);
+      };
+      const corpo = JSON.stringify({ v: AM.Config.VERSAO_SAVE, t: Date.now(), d: legado });
+      localStorage.setItem(AM.Config.CHAVE_SAVE, JSON.stringify({ s: checksum(corpo), b: corpo }));
+      const legadoCarregado = AM.SaveSystem.carregar(true);
+      if (!legadoCarregado.ok || legadoCarregado.dados.corredor !== null) throw new Error('an existing save without corridor data did not load');
       AM.World.entrar(d.pos);
       AM.Router.iniciarJogo();
       const quest = AM.Quests.def('escola_luz');
