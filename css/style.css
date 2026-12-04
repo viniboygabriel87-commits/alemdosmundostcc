@@ -309,3 +309,20 @@ textarea { width: 100%; padding: 0.5rem; font: 0.8rem ui-monospace, monospace; c
 @media (max-width: 560px) {
   .hud-obj { top: calc(max(8px, env(safe-area-inset-top)) + 48px); max-width: calc(100% - 6.5rem); }
 }
+
+/* calculo (desafios numéricos) */
+.calc-tabela { width: 100%; max-width: 30rem; border-collapse: collapse; background: #f4ecd8; color: #2b2112; border: 2px solid #8a6a3a; border-radius: 4px; }
+.calc-tabela caption { font-family: var(--fonte-titulo); padding: 0.35rem; color: var(--ambar); text-align: left; }
+.calc-tabela th, .calc-tabela td { padding: 0.3rem 0.6rem; text-align: left; border-bottom: 1px dashed #b89a62; font-weight: 600; }
+.calc-tabela td { text-align: right; font-variant-numeric: tabular-nums; }
+.calc-lista { display: flex; flex-direction: column; gap: 0.7rem; width: 100%; margin: 0; padding-left: 1.3rem; }
+.calc-lista li { display: flex; flex-direction: column; gap: 0.25rem; }
+.calc-linha { display: flex; align-items: center; gap: 0.5rem; }
+.calc-campo { width: 9rem; min-height: 44px; padding: 0.35rem 0.6rem; font: inherit; font-weight: 700; color: var(--texto); background: var(--tinta); border: 2px solid var(--linha); border-radius: 4px; }
+.calc-campo:focus-visible { border-color: var(--ambar); }
+.calc-campo.errado { border-color: var(--rosa); }
+.calc-campo.certo { border-color: var(--verde); }
+.calc-unidade { color: var(--texto2); }
+.calc-ok { color: var(--verde); font-weight: 700; }
+.calc-fb { min-height: 1.1em; color: var(--texto2); }
+.calc-campo.errado ~ * , li:has(.calc-campo.errado) .calc-fb { color: var(--rosa); }

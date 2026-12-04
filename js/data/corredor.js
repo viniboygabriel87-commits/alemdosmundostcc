@@ -33,20 +33,22 @@
     P,
   ];
 
-  /* portas fechadas (centro x em px). `sala` fica nulo de propósito: nenhuma sala existe ainda.
-     Quando uma sala for criada, basta apontar `sala` para o id do novo interior. */
+  /* portas (centro x em px). `sala` aponta para o id de um interior em AM.Data.salas (js/data/salas.js);
+     `sala: null` mantém a porta fechada (porta3 e porta5 ficam reservadas para as próximas salas). */
   const portas = [
-    { id: 'porta1', x: 40,  baia: 1, sala: null },
-    { id: 'porta2', x: 200, baia: 2, sala: null },
+    { id: 'porta1', x: 40,  baia: 1, sala: 'sala_aula' },
+    { id: 'porta2', x: 200, baia: 2, sala: 'laboratorio' },
     { id: 'porta3', x: 264, baia: 3, sala: null },
-    { id: 'porta4', x: 536, baia: 5, sala: null },
+    { id: 'porta4', x: 536, baia: 5, sala: 'refeitorio' },
     { id: 'porta5', x: 600, baia: 6, sala: null },
-    { id: 'porta6', x: 760, baia: 7, sala: null },
+    { id: 'porta6', x: 760, baia: 7, sala: 'banheiro' },
   ];
 
   const pontos = { saida: [400, 146] };
   const rotulos = { saida: 'Sair' };
-  portas.forEach((p) => { pontos[p.id] = [p.x, 56]; rotulos[p.id] = 'Porta'; });   // y 56 = primeira linha de piso, diante da porta
+  portas.forEach((p) => { pontos[p.id] = [p.x, 56]; rotulos[p.id] = 'Porta'; });
+  const NOMES = { sala_aula: 'Sala de aula', laboratorio: 'Laboratório', refeitorio: 'Refeitório', banheiro: 'Banheiro' };
+  portas.forEach((p) => { if (p.sala) rotulos[p.id] = NOMES[p.sala]; });   // y 56 = primeira linha de piso, diante da porta
 
   AM.Data.corredor = {
     id: 'escola_corredor', nome: 'Escola · Corredor', curto: 'Corredor',
@@ -54,7 +56,7 @@
     piso, pontos, rotulos, portas,
     entrada: { x: 400, y: 116, dir: 'up' },                    // a 30 px da saída (limiar de interação: 23 px)
     requer: ['feito:escola_luz.concluir_helena'],              // mesma condição de `pe_a`/`pe_turma` (dialogos.js)
-    objetivo: 'As salas ainda estão sendo arrumadas pela comunidade.',
+    objetivo: 'Quatro salas já estão abertas: sala de aula, laboratório, refeitório e banheiro.',
     avisoPorta: 'A porta está fechada. A sala ainda está sendo arrumada.',
     baia: 112, pilastras: [120, 232, 344, 456, 568, 680],
     lampadas: [64, 176, 288, 400, 512, 624, 736],

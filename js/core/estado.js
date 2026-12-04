@@ -74,6 +74,10 @@
         },
       };
       out.pos = Object.assign({}, out.corredor.retorno);
+      const s = d.corredor.sala, S = isObj(s) && AM.Data.salas && AM.Data.salas[s.id];
+      if (S && isFinite(s.x) && isFinite(s.y)) {        // opcional: jogador dentro de uma sala da escola
+        out.corredor.sala = { id: s.id, x: U.clamp(+s.x, 8, S.larg - 8), y: U.clamp(+s.y, S.T * 3 + 4, S.alt - S.T + 4), dir: DIRS.includes(s.dir) ? s.dir : 'up' };
+      }
     }
     ['flags', 'missoes', 'melhorias', 'regioes', 'puzzles', 'decisoes'].forEach((k) => { if (isObj(d[k])) out[k] = d[k]; });
     if (isFinite(d.pontos)) out.pontos = Math.max(0, +d.pontos);

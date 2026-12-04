@@ -105,7 +105,7 @@
           AM.Bus.emit('dialogo:fim', chave);
           resolve();
         }
-        mostrar(ent.inicio);
+        mostrar(Array.isArray(ent.inicio) ? ent.inicio[Math.floor(Math.random() * ent.inicio.length)] : ent.inicio);
       });
     },
   };

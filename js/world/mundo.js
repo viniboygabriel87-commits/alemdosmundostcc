@@ -11,7 +11,9 @@
   const jogador = { x: 0, y: 0, dir: 'up', anim: 0, passo: 0 };
   const cam = { x: 0, y: 0 };
   let t = 0, stepT = 0, alvo = null, cut = null, fila = [];
-  let corredor = null;
+  let corredor = null, sala = null, fade = 0;   // sala: id de AM.Data.salas quando o jogador está dentro de uma sala da escola
+  const localDados = () => (sala ? AM.Data.salas[sala] : AM.Data.corredor);
+  let vila = null;   // npcs e interativos da vila, guardados enquanto o jogador está dentro da escola (corredor/salas)
   let luzEscola = 0, luzVila = 0, cantoAnim = 0, descobrirT = 0, noite = 0;
   const duracaoDia = 480;
   function horarioJogo() {
@@ -255,6 +257,37 @@
   function resetarNPCs() {
     Object.values(npcs).forEach((n) => { n.x = n.casaX; n.y = n.casaY; n.dir = n.d.dir; n.v = 0; n.caminho = []; n.ci = 0; n.estado = 'espera'; n.espera = rand(n.d.espera) * 0.4; n.conversa = false; n.alpha = npcVisivel(n) ? 1 : 0; });
   }
+  /* ───────── pessoas e objetos da escola (corredor e salas) ───────── */
+  function restaurarVila() { if (vila) { npcs = vila.npcs; interativos = vila.interativos; vila = null; } }
+  /** monta NPCs e objetos interativos do local atual; os da vila ficam guardados em `vila` até o jogador sair da escola */
+  function montarLocal() {
+    if (!corredor) return;
+    if (!vila) vila = { npcs, interativos };
+    npcs = {}; interativos = [];
+    const D = localDados(), lid = sala || 'corredor';
+    (D.interativos || []).forEach((o) => interativos.push({ id: o.id, obj: true, rect: o.rect, rotulo: o.rotulo, ponto: { x: o.rect.x + o.rect.w / 2, y: o.rect.y }, marca: o.marca }));
+    Object.keys(AM.Data.pessoas).forEach((id) => {
+      const p = AM.Data.pessoas[id];
+      if (p.local !== lid) return;
+      const d = Object.assign({}, p, { rotas: [{ pontos: (p.ronda || []).map((q) => ({ x: q.x / T, y: q.y / T, espera: q.espera, dir: q.dir })) }] });
+      const n = npcs[id] = { id, d, x: p.x, y: p.y, casaX: p.x, casaY: p.y, dir: p.dir, v: 0, passo: 0, anim: 0, alpha: 0, caminho: [], ci: 0, estado: 'espera', espera: rand(p.espera), bloq: 0, olhar: 1 + Math.random() * 2, conversa: false, ph: Math.random() * 6 };
+      n.alpha = npcVisivel(n) ? 1 : 0;
+      interativos.push({ id, npc: true, rect: { x: p.x - 16, y: p.y - 22, w: 32, h: 32 }, rotulo: 'Conversar', ponto: { x: p.x, y: p.y - 30 }, marca: id, ativo: () => npcs[id].alpha > 0.85 });
+    });
+  }
+  /** em que local (id de sala, 'corredor' ou null) fica uma marca de objetivo */
+  function localDaMarca(m) {
+    if (AM.Data.pessoas[m]) return AM.Data.pessoas[m].local;
+    if ((AM.Data.corredor.interativos || []).some((o) => o.marca === m)) return 'corredor';
+    const s = Object.keys(AM.Data.salas).find((id) => (AM.Data.salas[id].interativos || []).some((o) => o.marca === m));
+    return s || null;
+  }
+  /** ponto do local atual que leva ao local da marca: porta da sala (no corredor) ou a saída (numa sala) */
+  function guiaPara(m) {
+    const alvoLocal = localDaMarca(m);
+    if (!sala) { const porta = alvoLocal && alvoLocal !== 'corredor' && AM.Data.corredor.portas.find((q) => q.sala === alvoLocal); return porta ? { x: porta.x, y: 48 } : null; }
+    return alvoLocal !== sala ? { x: AM.Data.salas[sala].pontos.saida[0], y: AM.Data.salas[sala].pontos.saida[1] - 12 } : null;
+  }
   /** escolhe a próxima rota: entre as rotas válidas, as de maior prioridade; ida até o último ponto e volta pela mesma trilha */
   function escolherRota(n) {
     const d = n.d, ok = d.rotas.filter((r) => AM.Quests.cond(r.cond));
@@ -322,7 +355,7 @@
   function colide(x, y) {
     const l = x - 4.5, r = x + 4.5, tp = y - 4, b = y;
     if (corredor) {
-      const D = AM.Data.corredor, eps = 0.001;
+      const D = localDados(), eps = 0.001;
       const x0 = Math.floor(l / D.T), x1 = Math.floor((r - eps) / D.T);
       const y0 = Math.floor(tp / D.T), y1 = Math.floor((b - eps) / D.T);
       for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
@@ -334,8 +367,8 @@
     return false;
   }
   function mover(dx, dy) {
-    if (dx && !colide(jogador.x + dx, jogador.y) && (corredor || !npcBloqueiaJogador(jogador.x + dx, jogador.y))) jogador.x += dx;
-    if (dy && !colide(jogador.x, jogador.y + dy) && (corredor || !npcBloqueiaJogador(jogador.x, jogador.y + dy))) jogador.y += dy;
+    if (dx && !colide(jogador.x + dx, jogador.y) && !npcBloqueiaJogador(jogador.x + dx, jogador.y)) jogador.x += dx;
+    if (dy && !colide(jogador.x, jogador.y + dy) && !npcBloqueiaJogador(jogador.x, jogador.y + dy)) jogador.y += dy;
   }
   function atualizarMovimento(dt) {
     let andando = false;
@@ -362,8 +395,15 @@
     return melhor;
   }
   function acharAlvoCorredor() {
-    const D = AM.Data.corredor;
+    const D = localDados();
     let melhor = null, md = Infinity;
+    // pessoas e objetos (retângulos, a até 6 px) têm prioridade sobre portas e saída (pontos, a até 23 px)
+    interativos.forEach((i) => {
+      if (i.ativo && !i.ativo()) return;
+      const d = distRect(jogador.x, jogador.y, i.rect);
+      if (d < 6 && d < md) { md = d; melhor = i; }
+    });
+    if (melhor) return melhor;
     Object.keys(D.pontos).forEach((id) => {
       const [x, y] = D.pontos[id], d = Math.hypot(jogador.x - x, jogador.y - y);
       if (d <= 23 && d < md) { md = d; melhor = { id, rotulo: D.rotulos[id], ponto: { x, y } }; }
@@ -378,10 +418,9 @@
       titulo: 'Escola · Corredor',
       classe: 'pequeno',
       corpo: (p) => [
-        el('p', { texto: 'O corredor está aberto. As salas ainda estão sendo preparadas pela comunidade.' }),
+        el('p', { texto: 'O corredor está aberto. A turma da noite estuda na sala de aula (primeira porta à esquerda), e o laboratório, o refeitório e o banheiro também já podem ser visitados.' }),
         el('div', { class: 'lista-btn' },
           el('button', { class: 'btn primario', type: 'button', onclick: () => { p.fechar(); AM.World.entrarCorredor(); } }, 'Entrar no corredor'),
-          el('button', { class: 'btn', type: 'button', onclick: () => { p.fechar(); AM.Dialogue.iniciar('porta_escola'); } }, 'Ver turma da noite'),
           el('button', { class: 'btn', type: 'button', onclick: () => p.fechar() }, 'Voltar')),
       ],
     });
@@ -405,8 +444,9 @@
       ctx = canvas.getContext('2d'); ctx.imageSmoothingEnabled = false;
     },
     entrar(pos) {
+      restaurarVila();
       construir();
-      corredor = null;
+      corredor = null; sala = null; fade = 0;
       jogador.x = pos.x; jogador.y = pos.y; jogador.dir = pos.dir || 'down'; jogador.anim = 0; jogador.passo = 0;
       const m = AM.GameState.dados.melhorias;
       luzEscola = m.escola_energia ? 1 : 0; luzVila = m.vila_iluminada ? 1 : 0; cantoAnim = m.canto_leitura ? 1 : 0;
@@ -418,11 +458,18 @@
         corredor.y = AM.Data.corredor.entrada.y;
       }
       if (corredor) { jogador.x = corredor.x; jogador.y = corredor.y; jogador.dir = corredor.dir; }
+      if (corredor && corredor.sala && AM.Data.salas[corredor.sala.id]) {      // save dentro de uma sala
+        const S = AM.Data.salas[corredor.sala.id];
+        sala = S.id;
+        if (colide(corredor.sala.x, corredor.sala.y)) { corredor.sala.x = S.entrada.x; corredor.sala.y = S.entrada.y; corredor.sala.dir = S.entrada.dir; }
+        jogador.x = corredor.sala.x; jogador.y = corredor.sala.y; jogador.dir = corredor.sala.dir;
+      } else if (corredor) corredor.sala = null;
+      if (corredor) montarLocal();
       cam.x = jogador.x - vw / 2; cam.y = jogador.y - vh / 2 - 8; this.limitarCamera();
       for (let i = 0; i < 26; i++) particulas.push({ x: Math.random() * WPX, y: Math.random() * HPX, vx: 6 + Math.random() * 6, vy: 3 + Math.random() * 4, ph: Math.random() * 6, tipo: 'folha', c: Math.random() < 0.6 ? '#8fcf6a' : '#e0b84a' });
     },
     limitarCamera() {
-      const w = corredor ? AM.Data.corredor.larg : WPX, h = corredor ? AM.Data.corredor.alt : HPX;
+      const L = corredor ? localDados() : null, w = L ? L.larg : WPX, h = L ? L.alt : HPX;
       cam.x = w <= vw ? (w - vw) / 2 : U.clamp(cam.x, 0, w - vw);
       cam.y = h <= vh ? (h - vh) / 2 : U.clamp(cam.y, 0, h - vh);
     },
@@ -430,7 +477,8 @@
       const d = AM.GameState.dados;
       if (!d) return;
       if (corredor) {
-        corredor.x = Math.round(jogador.x * 10) / 10; corredor.y = Math.round(jogador.y * 10) / 10; corredor.dir = jogador.dir;
+        if (sala) corredor.sala = { id: sala, x: Math.round(jogador.x * 10) / 10, y: Math.round(jogador.y * 10) / 10, dir: jogador.dir };
+        else { corredor.x = Math.round(jogador.x * 10) / 10; corredor.y = Math.round(jogador.y * 10) / 10; corredor.dir = jogador.dir; corredor.sala = null; }
         d.corredor = corredor; d.pos = Object.assign({}, corredor.retorno);
       } else {
         d.pos = { x: Math.round(jogador.x * 10) / 10, y: Math.round(jogador.y * 10) / 10, dir: jogador.dir };
@@ -438,6 +486,35 @@
       }
     },
     corredorAtivo() { return !!corredor; },
+    /** id da sala da escola em que o jogador está agora (ou null: vila ou corredor) */
+    salaAtual() { return sala; },
+    /** pessoas do local atual (corredor ou sala) e se estão visíveis agora: usado pelo mapa e pelos testes */
+    pessoasLocal() { return corredor ? Object.values(npcs).map((n) => ({ id: n.id, x: n.x, y: n.y, visivel: n.alpha > 0.5 })) : []; },
+    /** entra na sala ligada a uma porta do corredor; o corredor guarda a posição diante da porta para a volta */
+    entrarSala(idPorta) {
+      const D = AM.Data.corredor, porta = D.portas.find((p) => p.id === idPorta);
+      if (!corredor || sala || !porta || !porta.sala || !AM.Data.salas[porta.sala]) return false;
+      const S = AM.Data.salas[porta.sala];
+      corredor.x = D.pontos[porta.id][0]; corredor.y = D.pontos[porta.id][1]; corredor.dir = 'down';
+      sala = S.id; corredor.sala = { id: S.id, x: S.entrada.x, y: S.entrada.y, dir: S.entrada.dir };
+      jogador.x = S.entrada.x; jogador.y = S.entrada.y; jogador.dir = S.entrada.dir;
+      montarLocal();
+      jogador.anim = 0; jogador.passo = 0; alvo = null; fade = 1;
+      cam.x = jogador.x - vw / 2; cam.y = jogador.y - vh / 2; this.limitarCamera();
+      AM.GameState.dados.corredor = corredor; AM.GameState.marcar(); AM.SaveSystem.salvar('sala');
+      return true;
+    },
+    /** sai da sala de volta ao corredor, diante da mesma porta */
+    sairSala() {
+      if (!corredor || !sala) return false;
+      sala = null; corredor.sala = null;
+      montarLocal();
+      jogador.x = corredor.x; jogador.y = corredor.y; jogador.dir = corredor.dir;
+      jogador.anim = 0; jogador.passo = 0; alvo = null; fade = 1;
+      cam.x = jogador.x - vw / 2; cam.y = jogador.y - vh / 2; this.limitarCamera();
+      AM.GameState.dados.corredor = corredor; AM.GameState.marcar(); AM.SaveSystem.salvar('sala');
+      return true;
+    },
     entrarCorredor() {
       if (corredor || !AM.Quests.cond(AM.Data.corredor.requer)) return false;
       const d = AM.GameState.dados;
@@ -451,15 +528,16 @@
       jogador.x = corredor.x; jogador.y = corredor.y; jogador.dir = corredor.dir;
       jogador.anim = 0; jogador.passo = 0; alvo = null;
       d.corredor = corredor; d.pos = Object.assign({}, corredor.retorno);
+      montarLocal();
       cam.x = jogador.x - vw / 2; cam.y = jogador.y - vh / 2; this.limitarCamera();
       AM.GameState.marcar(); AM.SaveSystem.salvar('corredor');
       return true;
     },
     sairCorredor() {
-      if (!corredor) return false;
+      if (!corredor || sala) return false;
       const retorno = corredor.retorno;
       jogador.x = retorno.x; jogador.y = retorno.y; jogador.dir = retorno.dir;
-      jogador.anim = 0; jogador.passo = 0; corredor = null; alvo = null;
+      jogador.anim = 0; jogador.passo = 0; corredor = null; alvo = null; restaurarVila();
       const d = AM.GameState.dados;
       d.corredor = null; d.pos = { x: jogador.x, y: jogador.y, dir: jogador.dir };
       cam.x = jogador.x - vw / 2; cam.y = jogador.y - vh / 2 - 8; this.limitarCamera();
@@ -472,7 +550,12 @@
     posJogador() { return { x: jogador.x, y: jogador.y }; },
     /** posições (px) onde um objetivo "alvo" está agora: NPC (onde ele está neste momento) ou objeto/itens do mundo */
     posicoesAlvo(marca) {
-      if (corredor) return [];
+      if (corredor) {
+        if (npcs[marca]) return npcs[marca].alpha > 0.5 ? [{ x: npcs[marca].x, y: npcs[marca].y }] : [];
+        const locais = interativos.filter((i) => i.marca === marca && i.obj).map((i) => ({ x: i.rect.x + i.rect.w / 2, y: i.rect.y + i.rect.h / 2 }));
+        if (locais.length) return locais;
+        const g = guiaPara(marca); return g ? [g] : [];
+      }
       if (npcs[marca]) return npcs[marca].alpha > 0.5 ? [{ x: npcs[marca].x, y: npcs[marca].y }] : [];
       return interativos.filter((i) => i.marca === marca && (!i.ativo || i.ativo())).map((i) => ({ x: i.rect.x + i.rect.w / 2, y: i.rect.y + i.rect.h / 2 }));
     },
@@ -482,7 +565,13 @@
     interagir() {
       if (this.bloqueado() || !alvo) return false;
       if (corredor) {
-        if (alvo.id === 'saida') this.sairCorredor();
+        if (alvo.npc || alvo.obj) {
+          if (alvo.npc) { const n = npcs[alvo.id]; n.conversa = true; n.v = 0; n.dir = direcaoPara(n.x, n.y, jogador.x, jogador.y); jogador.dir = direcaoPara(jogador.x, jogador.y, n.x, n.y); }
+          AM.Audio.sfx('clique'); AM.Dialogue.iniciar(alvo.id);
+          return true;
+        }
+        if (alvo.id === 'saida') { if (sala) this.sairSala(); else this.sairCorredor(); }
+        else if (!sala && AM.Data.corredor.portas.some((p) => p.id === alvo.id && p.sala)) this.entrarSala(alvo.id);
         else AM.UI.toast(AM.Data.corredor.avisoPorta, 'ok');
         AM.Audio.sfx('clique');
         return true;
@@ -504,11 +593,13 @@
     },
     atualizar(dt) {
       t += dt;
+      if (fade > 0) fade = Math.max(0, fade - dt * 3.2);
       noite = intensidadeNoite();
       const bloq = this.bloqueado();
       if (corredor) {
         if (bloq) { jogador.passo = 0; jogador.anim = 0; } else atualizarMovimento(dt);
         alvo = bloq ? null : acharAlvoCorredor();
+        Object.values(npcs).forEach((n) => atualizarNPC(n, dt));
         const k = 1 - Math.exp(-dt * 7);
         cam.x += (jogador.x - vw / 2 - cam.x) * k;
         cam.y += (jogador.y - vh / 2 - cam.y) * k;
@@ -555,11 +646,26 @@
       const c = ctx, ox = Math.round(cam.x), oy = Math.round(cam.y);
       c.fillStyle = '#1b2a1f'; c.fillRect(0, 0, vw, vh);
       if (corredor) {
-        c.drawImage(AM.CorredorGfx.imagem(), -ox, -oy);
-        AM.CorredorGfx.animar(c, t, reduz());
-        c.fillStyle = 'rgba(0,0,0,0.28)'; c.beginPath(); c.ellipse(jogador.x - ox, jogador.y - oy - 1, 6, 2.5, 0, 0, 7); c.fill();
-        c.drawImage(G.personagem('voce', jogador.dir, jogador.anim, !!jogador.corre && jogador.anim > 0), Math.round(jogador.x - 9 - ox), Math.round(jogador.y - 25 - oy));
+        if (sala) { c.drawImage(AM.SalasGfx.imagem(sala), -ox, -oy); c.save(); c.translate(-ox, -oy); AM.SalasGfx.animar(c, sala, t, reduz()); c.restore(); }
+        else { c.drawImage(AM.CorredorGfx.imagem(), -ox, -oy); AM.CorredorGfx.animar(c, t, reduz()); }
+        const pessoas = [];
+        Object.values(npcs).forEach((n) => { if (n.alpha > 0.01) pessoas.push({ y: n.y, npc: n }); });
+        pessoas.push({ y: jogador.y, jogador: true });
+        pessoas.sort((a, b) => a.y - b.y);
+        pessoas.forEach((o) => {
+          if (o.npc) {
+            const n = o.npc, parado = n.anim === 0, bob = reduz() || !parado ? 0 : (Math.sin(t * 2.2 + n.ph) > 0.75 ? -1 : 0);
+            c.globalAlpha = n.alpha;
+            c.fillStyle = 'rgba(0,0,0,0.25)'; c.beginPath(); c.ellipse(n.x - ox, n.y - oy - 1, 6, 2.5, 0, 0, 7); c.fill();
+            c.drawImage(G.personagem(n.id, n.dir, n.anim, n.d.vel > 34 && n.anim > 0), Math.round(n.x - 9 - ox), Math.round(n.y - 25 - oy + bob));
+            c.globalAlpha = 1;
+          } else {
+            c.fillStyle = 'rgba(0,0,0,0.28)'; c.beginPath(); c.ellipse(jogador.x - ox, jogador.y - oy - 1, 6, 2.5, 0, 0, 7); c.fill();
+            c.drawImage(G.personagem('voce', jogador.dir, jogador.anim, !!jogador.corre && jogador.anim > 0), Math.round(jogador.x - 9 - ox), Math.round(jogador.y - 25 - oy));
+          }
+        });
         this.desenharMarcas(c, ox, oy);
+        if (fade > 0) { c.fillStyle = `rgba(10,8,24,${fade})`; c.fillRect(0, 0, vw, vh); }
         return;
       }
       c.drawImage(chao, -ox, -oy);
@@ -626,17 +732,20 @@
     desenharMarcas(c, ox, oy) {
       if (dicaInteracao) dicaInteracao.hidden = true;
       if (this.bloqueado()) return;
-      if (!corredor) {
-        const ativos = new Set(AM.Quests.todosAtivos().map((a) => a.passo.alvo));
-        interativos.forEach((i) => {
-          if (!i.marca || !ativos.has(i.marca)) return;
-          if (i.ativo && !i.ativo()) return;
-          const bx = i.ponto.x - ox, by = i.ponto.y - oy - 4 - (reduz() ? 0 : Math.abs(Math.sin(t * 3)) * 3);
-          c.fillStyle = '#1d1726'; c.fillRect(Math.round(bx - 3), Math.round(by - 9), 6, 11);
-          c.fillStyle = '#f5b942'; c.fillRect(Math.round(bx - 2), Math.round(by - 8), 4, 6); c.fillRect(Math.round(bx - 2), Math.round(by), 4, 1);
-          c.fillStyle = '#1d1726'; c.fillRect(Math.round(bx - 1), Math.round(by - 7), 2, 4); c.fillRect(Math.round(bx - 1), Math.round(by), 2, 1);
-        });
-      }
+      const ativos = new Set(AM.Quests.todosAtivos().map((a) => a.passo.alvo));
+      const seta = (px, py) => {
+        const bx = px - ox, by = py - oy - 4 - (reduz() ? 0 : Math.abs(Math.sin(t * 3)) * 3);
+        c.fillStyle = '#1d1726'; c.fillRect(Math.round(bx - 3), Math.round(by - 9), 6, 11);
+        c.fillStyle = '#f5b942'; c.fillRect(Math.round(bx - 2), Math.round(by - 8), 4, 6); c.fillRect(Math.round(bx - 2), Math.round(by), 4, 1);
+        c.fillStyle = '#1d1726'; c.fillRect(Math.round(bx - 1), Math.round(by - 7), 2, 4); c.fillRect(Math.round(bx - 1), Math.round(by), 2, 1);
+      };
+      const aqui = new Set();
+      interativos.forEach((i) => {
+        if (!i.marca || !ativos.has(i.marca)) return;
+        if (i.ativo && !i.ativo()) return;
+        aqui.add(i.marca); seta(i.ponto.x, i.ponto.y);
+      });
+      if (corredor) ativos.forEach((m) => { if (!aqui.has(m)) { const g = guiaPara(m); if (g) seta(g.x, g.y); } });   // objetivo em outro ambiente: seta na porta ou na saída
       if (alvo) {
         const tecla = AM.Input.descrever('interagir').replace(/^o botão /, '').replace('botão ', '');
         const txt = `${tecla.length > 6 ? 'A' : tecla} · ${alvo.rotulo}`;

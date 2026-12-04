@@ -115,27 +115,28 @@
 
   /* ───────── Mapa ───────── */
   UI.abrirMapa = function () {
-    const dentro = AM.World.corredorAtivo();
+    const dentro = AM.World.corredorAtivo(), salaId = AM.World.salaAtual();
     let aba = 'local';
     UI.painel({ titulo: 'Mapa', classe: 'largo', corpo: (p) => montar(p) });
     function montar(p) {
       const corpo = aba === 'local' ? (dentro ? mapaCorredor() : mapaVila()) : mapaMundo();
-      return [abas([['local', dentro ? 'Corredor' : 'Vila Esperança'], ['mundo', 'Mundo']], aba, (id) => { aba = id; p.definirCorpo(montar(p)); }), ...corpo];
+      return [abas([['local', salaId ? AM.Data.salas[salaId].curto : dentro ? 'Corredor' : 'Vila Esperança'], ['mundo', 'Mundo']], aba, (id) => { aba = id; p.definirCorpo(montar(p)); }), ...corpo];
     }
     function mapaCorredor() {
-      const D = AM.Data.corredor, S = 6, W = D.larg / D.T * S, H = D.alt / D.T * S;
-      const cv = el('canvas', { class: 'mapa-cv', width: W, height: H, role: 'img', 'aria-label': 'Mapa do corredor da escola' });
+      const D = salaId ? AM.Data.salas[salaId] : AM.Data.corredor, S = 6, W = D.larg / D.T * S, H = D.alt / D.T * S;
+      const cv = el('canvas', { class: 'mapa-cv', width: W, height: H, role: 'img', 'aria-label': salaId ? 'Mapa da sala: ' + D.curto : 'Mapa do corredor da escola' });
       const g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
       D.piso.forEach((linha, y) => Array.from(linha).forEach((celula, x) => {
         g.fillStyle = celula === '#' ? '#4a4650' : ((x + y) % 2 ? '#9c9cb0' : '#8f8fa3');
         g.fillRect(x * S, y * S, S, S);
       }));
-      D.portas.forEach((porta) => { g.fillStyle = '#b07a46'; g.fillRect((porta.x - 11) / D.T * S, 1 * S, 22 / D.T * S, 2 * S); });
+      if (salaId) { g.fillStyle = '#b07a46'; g.fillRect((D.pontos.saida[0] - 11) / D.T * S, (D.alt - D.T) / D.T * S, 22 / D.T * S, S); }
+      else D.portas.forEach((porta) => { g.fillStyle = porta.sala ? '#e9d38a' : '#b07a46'; g.fillRect((porta.x - 11) / D.T * S, 1 * S, 22 / D.T * S, 2 * S); });
       const pj = AM.World.posJogador(), x = pj.x / D.T * S, y = pj.y / D.T * S;
       g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, S * 1.5, 0, 7); g.fill();
       g.fillStyle = '#4cc3b0'; g.beginPath(); g.arc(x, y, S, 0, 7); g.fill();
       return [
-        el('p', { class: 'nota', texto: 'Você está no corredor da escola. As portas das salas permanecem fechadas.' }),
+        el('p', { class: 'nota', texto: salaId ? `Você está na sala: ${D.curto}. A saída fica no tapete, na parte de baixo.` : 'Você está no corredor da escola. As portas claras levam à sala de aula, ao laboratório, ao refeitório e ao banheiro; as escuras seguem fechadas.' }),
         el('div', { class: 'mapa-box' }, cv),
         el('div', { class: 'mapa-legenda' }, el('span', null, el('i', { class: 'pt voce' }), ' Você')),
       ];

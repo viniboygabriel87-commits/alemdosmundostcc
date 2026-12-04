@@ -111,7 +111,7 @@
     },
     executar(a) {
       if (!a) return;
-      if (a.flag) AM.GameState.setFlag(a.flag, a.valor === undefined ? true : a.valor);
+      if (a.flag) { AM.GameState.setFlag(a.flag, a.valor === undefined ? true : a.valor); this.verificarAuto(); }
       if (a.passo) { const [m, p] = a.passo.split('.'); this.completarPasso(m, p); }
       if (a.missao) this.iniciar(a.missao);
       if (a.pontos) { AM.GameState.dados.pontos += a.pontos; AM.GameState.marcar(); }

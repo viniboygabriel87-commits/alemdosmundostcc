@@ -108,10 +108,23 @@
         R(g, olho, 6, 5 + b, 1, 2); R(g, olho, 9, 5 + b, 1, 2);
         R(g, boca, 7, 7 + b, 2, 1);
         if (s.oculos) { R(g, '#3b2b2b', 5, 4 + b, 3, 1); R(g, '#3b2b2b', 8, 4 + b, 3, 1); R(g, '#3b2b2b', 5, 7 + b, 3, 1); R(g, '#3b2b2b', 8, 7 + b, 3, 1); R(g, '#3b2b2b', 5, 5 + b, 1, 2); R(g, '#3b2b2b', 10, 5 + b, 1, 2); }
+        // acessórios extras (equipe e alunos da escola): jaleco, gravata, barba, boné, touca, faixa, rabo de cavalo
+        if (s.jaleco) { R(g, p.extra || '#4a86b8', 7, 10 + b, 2, 6); R(g, mix(p.camisa, -22), 10, 13 + b, 2, 2); }
+        if (s.gravata) { R(g, p.extra || '#c0392b', 7, 10 + b, 2, 1); R(g, p.extra || '#c0392b', 7, 11 + b, 2, 4); }
+        if (s.barba) { R(g, p.cabelo, 5, 6 + b, 6, 2); R(g, p.cabelo, 6, 8 + b, 4, 1); R(g, boca, 7, 7 + b, 2, 1); }
+        if (s.faixa) R(g, p.extra || '#e8584a', 4, 3 + b, 8, 1);
+        if (s.rabo) R(g, p.cabelo, 12, 3 + b, 2, 5);
+        if (s.bone) { R(g, p.bone || '#c0392b', 4, 0 + b, 8, 3); R(g, mix(p.bone || '#c0392b', -25), 4, 3 + b, 8, 1); }
+        if (s.touca) { R(g, '#f6f1e6', 4, 0 + b, 8, 3); R(g, '#dcd4c2', 4, 3 + b, 8, 1); }
       } else {
         R(g, p.cabelo, 4, 1 + b, 8, 7);
         if (s.cabelo === 'coque') R(g, p.cabelo, 6, 0 + b, 4, 1);
         if (s.tranca) { R(g, p.cabelo, 7, 8 + b, 2, 6); R(g, p.extra || '#ef8383', 7, 13 + b, 2, 1); }
+        if (s.rabo) R(g, p.cabelo, 7, 8 + b, 2, 5);
+        if (s.faixa) R(g, p.extra || '#e8584a', 4, 3 + b, 8, 1);
+        if (s.bone) R(g, p.bone || '#c0392b', 4, 0 + b, 8, 4);
+        if (s.touca) R(g, '#f6f1e6', 4, 0 + b, 8, 4);
+        if (s.jaleco) R(g, mix(p.camisa, -14), 7, 11 + b, 2, 5);
       }
     } else { // lado (direita)
       const o = fase * amp;
@@ -134,6 +147,13 @@
       R(g, olho, 10, 5 + b, 1, 2);
       R(g, boca, 10, 7 + b, 2, 1);
       if (s.oculos) { R(g, '#3b2b2b', 9, 4 + b, 3, 1); R(g, '#3b2b2b', 9, 7 + b, 3, 1); R(g, '#3b2b2b', 9, 5 + b, 1, 2); R(g, '#3b2b2b', 11, 5 + b, 1, 2); }
+      if (s.jaleco) { R(g, p.extra || '#4a86b8', 9, 10 + b, 2, 6); R(g, mix(p.camisa, -22), 7, 13 + b, 2, 2); }
+      if (s.gravata) { R(g, p.extra || '#c0392b', 10, 10 + b, 1, 5); }
+      if (s.barba) { R(g, p.cabelo, 9, 6 + b, 3, 3); }
+      if (s.faixa) R(g, p.extra || '#e8584a', 4, 3 + b, 7, 1);
+      if (s.rabo) R(g, p.cabelo, 2, 3 + b, 3, 6);
+      if (s.bone) { R(g, p.bone || '#c0392b', 4, 0 + b, 7, 3); R(g, mix(p.bone || '#c0392b', -25), 10, 3 + b, 3, 1); }
+      if (s.touca) { R(g, '#f6f1e6', 4, 0 + b, 7, 3); R(g, '#dcd4c2', 4, 3 + b, 7, 1); }
     }
   }
   function personagem(id, dir, passo, corre) {
@@ -207,6 +227,14 @@
       [[14, 18], [26, 18]].forEach(([x, y]) => { R(g, f, x, y, 9, 1); R(g, f, x, y + 7, 9, 1); R(g, f, x, y, 1, 8); R(g, f, x + 8, y, 1, 8); });
       R(g, f, 23, 20, 3, 1); R(g, 'rgba(255,255,255,0.18)', 15, 19, 7, 6); R(g, 'rgba(255,255,255,0.18)', 27, 19, 7, 6);
     }
+    // acessórios extras
+    if (s.rabo) { R(g, p.cabelo, 36, 12, 6, 16); R(g, mix(p.cabelo, 20), 37, 13, 1, 14); }
+    if (s.faixa) R(g, p.extra || '#e8584a', 12, 12, 24, 2);
+    if (s.bone) { R(g, p.bone || '#c0392b', 11, 5, 26, 9); R(g, mix(p.bone || '#c0392b', -25), 10, 13, 28, 3); R(g, mix(p.bone || '#c0392b', 25), 14, 6, 8, 2); }
+    if (s.touca) { R(g, '#f6f1e6', 13, 0, 22, 12); R(g, '#f6f1e6', 11, 6, 26, 7); R(g, '#dcd4c2', 11, 12, 26, 2); }
+    if (s.barba) { R(g, p.cabelo, 14, 25, 20, 7); R(g, p.cabelo, 13, 22, 3, 6); R(g, p.cabelo, 32, 22, 3, 6); R(g, e === 'feliz' ? boca : branco, 21, 27, 6, 1); }
+    if (s.jaleco) { R(g, p.camisa, 6, 38, 36, 10); R(g, p.extra || '#4a86b8', 21, 36, 6, 12); R(g, mix(p.camisa, -20), 21, 36, 1, 12); R(g, mix(p.camisa, -20), 26, 36, 1, 12); }
+    if (s.gravata) { R(g, p.extra || '#c0392b', 22, 37, 4, 3); R(g, p.extra || '#c0392b', 23, 40, 2, 8); }
     cache.set(key, c);
     return c;
   }

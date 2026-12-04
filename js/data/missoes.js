@@ -79,7 +79,7 @@ AM.Data.missoes = {
    tipo: 'desafio' | 'atividade' | 'personagem' | 'caminho' */
 AM.Data.melhorias = {
   escola_energia: { nome: 'Escola com energia solar', desc: 'As janelas da escola acendem e a porta fica aberta.',
-    beneficio: { tipo: 'desafio', texto: 'A porta da escola leva à turma da noite: desafios de qualquer área, no seu nível.' } },
+    beneficio: { tipo: 'desafio', texto: 'Dentro da escola, a lousa da sala de aula guarda os desafios da turma da noite: qualquer área, no seu nível.' } },
   vila_iluminada: { nome: 'Postes de luz acesos', desc: 'Os postes da vila acendem ao entardecer.',
     beneficio: { tipo: 'personagem', texto: 'Rafael, o carteiro da noite, passa a circular pela vila e traz uma missão opcional.' } },
   canto_leitura: { nome: 'Cantinho de leitura', desc: 'Um banco e uma estante de livros ao lado da escola.',
