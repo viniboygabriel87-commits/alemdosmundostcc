@@ -30,7 +30,8 @@
         const btnDica = el('button', { class: 'btn', type: 'button', onclick: () => pedirDica() });
         const btnVer = el('button', { class: 'btn primario', type: 'button', onclick: () => verificarFn && verificarFn() }, 'Verificar');
         const btnSair = el('button', { class: 'btn', type: 'button', onclick: () => sair() }, 'Sair');
-        const rodape = el('footer', { class: 'puz-rodape' }, btnDica, btnVer, btnSair);
+        const btnVideo = el('button', { class: 'btn', type: 'button', hidden: true, title: 'Abre uma busca no YouTube em outra aba', onclick: () => abrirVideoaula() }, 'Videoaula');
+        const rodape = el('footer', { class: 'puz-rodape' }, btnDica, btnVideo, btnVer, btnSair);
         const painel = el('div', { class: 'painel puzzle', role: 'dialog', 'aria-modal': 'true', 'aria-label': def.titulo },
           el('header', { class: 'puz-cab' },
             el('h2', { texto: def.titulo }),
@@ -89,6 +90,11 @@
           if (dicas >= variante.dicas.length) return;
           dicaBox.textContent = `Dica ${dicas + 1} de ${variante.dicas.length}: ${variante.dicas[dicas]}`;
           dicaBox.hidden = false; dicas++; AM.Audio.sfx('dica'); atualizarDica();
+          if (dicas >= Math.min(AM.Videoaulas.DICAS_PARA_LIBERAR, variante.dicas.length)) { if (btnVideo.hidden) { btnVideo.hidden = false; api.mensagem('Ainda com dúvida? O botão Videoaula abre uma explicação sobre o assunto.', ''); } }
+        }
+        function abrirVideoaula() {
+          const q = AM.Videoaulas.consulta(def, variante);
+          if (!AM.Videoaulas.abrir(q)) api.mensagem('O navegador bloqueou a nova aba. Busque no YouTube: ' + q, 'erro');
         }
         function sair() { if (!resolvido) fechar(false); }
         const modal = { id: 'puzzle', acao(a) { if (a === 'pausa') sair(); else if (api._acao) api._acao(a); } };

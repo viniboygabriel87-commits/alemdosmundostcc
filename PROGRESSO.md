@@ -85,5 +85,9 @@ tests/                salas.js (entrada, limites, saída, save dentro da sala) �
 - **Desafios `calculo`** (js/systems/calculo.js): carteiras, cadernos, conta_refeitorio e materiais_lab, 3 níveis cada, feedback por erro comum, acertos travados, explicação passo a passo. Entram também em `auto:matematica`.
 - **Testes:** `tests/escola.js` (elenco único, posições livres, diálogos sem links quebrados, dia/noite, fluxo completo da missão, missão do Davi, save dentro da sala).
 
+## Videoaulas de apoio
+- `AM.Videoaulas` (js/systems/videoaulas.js): na 3ª dica de qualquer desafio aparece o botão **Videoaula**, que abre uma busca no YouTube (nova aba) com o assunto da tela + a matéria. Não usa API nem chave: é um link de busca. Não abre sozinho (o jogador clica; navegadores bloqueiam abas automáticas).
+- Termo da busca: `videoaula` da variante/desafio, senão o assunto da `tag` (divisão, porcentagem...), senão o título. Teste: `tests/videoaulas.js`.
+
 ## Próxima etapa
 **Continuação da Etapa 3 — Expansão de conteúdo:** decorar as 4 salas, adicionar interiores restantes e novas regiões, ampliar missões e desafios por área, e testar controles de toque em dispositivos reais.
